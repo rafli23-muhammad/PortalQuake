@@ -2,9 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  BookOpenCheck,
   CheckCircle2,
   FileText,
   Gauge,
+  GitCompare,
   Globe2,
   Menu,
   Pause,
@@ -14,6 +16,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Waves,
+  Wrench,
   X,
   Zap,
 } from 'lucide-react';
@@ -32,8 +35,13 @@ import { QuakePortalCanvas } from './components/QuakePortalCanvas';
 import { SeismicChartsPanel } from './components/SeismicChartsPanel';
 import { CityCompareView } from './components/CityCompareView';
 import { QuakeReportView } from './components/QuakeReportView';
+import { SeismicValidationView } from './components/SeismicValidationView';
+import { MitigationView } from './components/MitigationView';
+import { QuakeScenarioView, SavedQuakeScenario } from './components/QuakeScenarioView';
 
-type TabId = 'simulator' | 'cities' | 'report';
+type TabId = 'simulator' | 'cities' | 'mitigasi' | 'validasi' | 'skenario' | 'report';
+
+const QUAKE_SCENARIO_KEY = 'portalquake_scenarios_v1';
 
 const INITIAL_INPUT: QuakePortalInput = {
   numBays: 1,
@@ -129,6 +137,71 @@ export function App() {
   const [frameIdx, setFrameIdx] = useState<number>(48);
   const [toast, setToast] = useState<string | null>(null);
 
+  const [savedScenarios, setSavedScenarios] = useState<SavedQuakeScenario[]>(() => {
+    try {
+      const raw = localStorage.getItem(QUAKE_SCENARIO_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    const seed1 = INITIAL_INPUT;
+    const seed2: QuakePortalInput = {
+      ...INITIAL_INPUT,
+      cityId: 'padang',
+      siteClass: 'SE',
+      numStories: 2,
+      systemId: 'SRPMM',
+      quakeScale: 1.2,
+    };
+    const r1 = analyzeQuakePortal(seed1);
+    const r2 = analyzeQuakePortal(seed2);
+    return [
+      {
+        id: 'q-seed-1',
+        name: 'Jogja SD • 2 Kolom 1 Balok',
+        savedAt: 'Preset Awal',
+        input: seed1,
+        summary: {
+          cityLabel: 'Yogyakarta (SD)',
+          geometryLabel: '1B × 1Lt (6×4m)',
+          kds: r1.seismic.kds,
+          baseShearKn: r1.seismic.baseShearVKn,
+          driftMm: r1.summary.maxRoofDriftMm,
+          dcr: r1.summary.maxDcr,
+          perf: r1.summary.performanceLevel,
+          safe: r1.summary.overallSafe,
+        },
+      },
+      {
+        id: 'q-seed-2',
+        name: 'Padang SE • 2 Lantai SRPMM',
+        savedAt: 'Preset Awal',
+        input: seed2,
+        summary: {
+          cityLabel: 'Padang (SE)',
+          geometryLabel: '1B × 2Lt (6×4m)',
+          kds: r2.seismic.kds,
+          baseShearKn: r2.seismic.baseShearVKn,
+          driftMm: r2.summary.maxRoofDriftMm,
+          dcr: r2.summary.maxDcr,
+          perf: r2.summary.performanceLevel,
+          safe: r2.summary.overallSafe,
+        },
+      },
+    ];
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(QUAKE_SCENARIO_KEY, JSON.stringify(savedScenarios));
+    } catch {
+      // ignore quota
+    }
+  }, [savedScenarios]);
+
   const result = useMemo(() => analyzeQuakePortal(input), [input]);
 
   const validSelectedId = useMemo(() => {
@@ -191,6 +264,9 @@ export function App() {
   const navItems: { id: TabId; label: string; icon: React.ReactNode }[] = [
     { id: 'simulator', label: 'Simulator Gempa', icon: <Waves className="w-4 h-4" aria-hidden="true" /> },
     { id: 'cities', label: 'Studi 8 Kota RI', icon: <Globe2 className="w-4 h-4" aria-hidden="true" /> },
+    { id: 'mitigasi', label: 'Mitigasi & Perkuatan', icon: <Wrench className="w-4 h-4" aria-hidden="true" /> },
+    { id: 'validasi', label: 'Validasi & Rumus SNI', icon: <BookOpenCheck className="w-4 h-4" aria-hidden="true" /> },
+    { id: 'skenario', label: 'Bandingkan Skenario', icon: <GitCompare className="w-4 h-4" aria-hidden="true" /> },
     { id: 'report', label: 'Laporan SNI 1726', icon: <FileText className="w-4 h-4" aria-hidden="true" /> },
   ];
 
@@ -341,7 +417,13 @@ export function App() {
                     ? 'Simulator Gempa & Dinamika Portal 2D'
                     : activeTab === 'cities'
                       ? 'Studi Banding Zona Gempa Indonesia'
-                      : 'Laporan Evaluasi Seismik SNI 1726'}
+                      : activeTab === 'mitigasi'
+                        ? 'Mitigasi & Perkuatan Seismik Portal'
+                        : activeTab === 'validasi'
+                          ? 'Validasi Solver & Langkah Hitung SNI 1726'
+                          : activeTab === 'skenario'
+                            ? 'Bandingkan Skenario Gempa'
+                            : 'Laporan Evaluasi Seismik SNI 1726'}
                 </h1>
                 <p className="text-xs text-slate-600 truncate">
                   Portal {input.numBays === 1 && input.numStories === 1
@@ -879,6 +961,81 @@ export function App() {
                 setIsPlaying(true);
                 const c = INDONESIAN_CITIES.find((x) => x.id === cityId);
                 showToast(`Zona gempa diganti ke ${c?.name ?? cityId}`);
+              }}
+            />
+          )}
+
+          {activeTab === 'mitigasi' && (
+            <MitigationView
+              input={input}
+              baseline={result}
+              onApplyDamper={(damp) => {
+                updateInput('dampingRatioPct', damp);
+                setActiveTab('simulator');
+                showToast(`Viscous Damper ζ = ${damp}% diterapkan pada portal!`);
+              }}
+              onUpgradeSections={() => {
+                setInput((p) => ({
+                  ...p,
+                  beamSectionId: 'WF-400',
+                  colSectionId: 'HB-350',
+                }));
+                setActivePresetId('custom');
+                setActiveTab('simulator');
+                showToast('Profil portal ditingkatkan ke WF 400 / H-Beam 350!');
+              }}
+            />
+          )}
+
+          {activeTab === 'validasi' && (
+            <SeismicValidationView input={input} result={result} />
+          )}
+
+          {activeTab === 'skenario' && (
+            <QuakeScenarioView
+              currentInput={input}
+              result={result}
+              scenarios={savedScenarios}
+              onSave={(name) => {
+                const item: SavedQuakeScenario = {
+                  id: `q-${Date.now()}`,
+                  name,
+                  savedAt: new Date().toLocaleString('id-ID', {
+                    day: '2-digit',
+                    month: 'short',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  }),
+                  input: { ...input },
+                  summary: {
+                    cityLabel: `${result.seismic.cityName} (${input.siteClass})`,
+                    geometryLabel: `${input.numBays}B × ${input.numStories}Lt (${input.spanL}×${input.heightH}m)`,
+                    kds: result.seismic.kds,
+                    baseShearKn: result.seismic.baseShearVKn,
+                    driftMm: result.summary.maxRoofDriftMm,
+                    dcr: result.summary.maxDcr,
+                    perf: result.summary.performanceLevel,
+                    safe: result.summary.overallSafe,
+                  },
+                };
+                setSavedScenarios((prev) => [item, ...prev]);
+                showToast(`Skenario "${name}" tersimpan!`);
+              }}
+              onLoad={(sc) => {
+                setInput({ ...sc.input });
+                setActivePresetId('custom');
+                setActiveTab('simulator');
+                setFrameIdx(0);
+                setIsPlaying(true);
+                showToast(`Skenario "${sc.name}" dimuat ke Simulator`);
+              }}
+              onDelete={(id) => {
+                setSavedScenarios((prev) => prev.filter((x) => x.id !== id));
+                showToast('Skenario dihapus');
+              }}
+              onImport={(items) => {
+                setSavedScenarios(items);
+                showToast(`${items.length} skenario gempa di-import`);
               }}
             />
           )}
