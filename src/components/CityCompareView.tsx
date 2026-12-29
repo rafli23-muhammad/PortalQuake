@@ -9,9 +9,10 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { MapPin } from 'lucide-react';
+import { Download, MapPin } from 'lucide-react';
 import { INDONESIAN_CITIES } from '../data/seismicIndonesia';
 import { analyzeQuakePortal, QuakePortalInput } from '../engine/seismicFrameEngine';
+import { downloadCsv } from '../utils/csvExport';
 
 interface CityCompareViewProps {
   input: QuakePortalInput;
@@ -55,6 +56,30 @@ export const CityCompareView: React.FC<CityCompareViewProps> = ({
               </p>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() =>
+              downloadCsv(
+                `portalquake-studi-8-kota-tanah-${input.siteClass}.csv`,
+                ['Kota', 'Provinsi', 'KDS', 'SDS (g)', 'Geser Dasar V (kN)', 'Drift Atap (mm)', 'Rasio Drift (%)', 'DCR Maks', 'Level Kinerja'],
+                rows.map((r) => [
+                  r.city.name,
+                  r.city.province,
+                  r.kds,
+                  r.sds.toFixed(3),
+                  r.baseShear.toFixed(2),
+                  r.driftMm.toFixed(2),
+                  r.driftPct.toFixed(3),
+                  r.dcr.toFixed(2),
+                  r.perf,
+                ])
+              )
+            }
+            className="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white border border-white/25 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            Export 8 Kota (.csv)
+          </button>
         </div>
 
         <div className="p-4 h-[270px] bg-white">

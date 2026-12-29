@@ -1,4 +1,6 @@
 import React from 'react';
+import { Download } from 'lucide-react';
+import { downloadCsv } from '../utils/csvExport';
 import {
   Area,
   AreaChart,
@@ -64,9 +66,26 @@ export const SeismicChartsPanel: React.FC<SeismicChartsPanelProps> = ({
                 {seismic.cityName} • SDS = {seismic.Sds}g • SD1 = {seismic.Sd1}g • KDS {seismic.kds}
               </p>
             </div>
-            <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-white">
-              T₁ = {seismic.T1}s → Sa = {saAtT1}g
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-white">
+                T₁ = {seismic.T1}s → Sa = {saAtT1}g
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  downloadCsv(
+                    `portalquake-spektrum-${seismic.cityName.toLowerCase()}.csv`,
+                    ['Periode T (s)', 'Percepatan Spektral Sa (g)'],
+                    result.spectrum.map((pt) => [pt.T, pt.Sa])
+                  )
+                }
+                title="Download tabel Spektrum SNI 1726 ke CSV/Excel"
+                className="inline-flex items-center gap-1 bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-lg px-2 py-0.5 text-[11px] font-semibold cursor-pointer"
+              >
+                <Download className="w-3 h-3" aria-hidden="true" />
+                CSV
+              </button>
+            </div>
           </div>
           <div className="p-3.5 h-[225px] bg-white">
             <ResponsiveContainer width="100%" height="100%">
@@ -128,9 +147,26 @@ export const SeismicChartsPanel: React.FC<SeismicChartsPanelProps> = ({
                 Integrasi Newmark-Beta • Puncak Dinamik ±{result.summary.peakDynamicDispMm} mm
               </p>
             </div>
-            <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-white">
-              t = {currentTimeSec.toFixed(2)} s
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-white">
+                t = {currentTimeSec.toFixed(2)} s
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  downloadCsv(
+                    `portalquake-time-history-${seismic.cityName.toLowerCase()}.csv`,
+                    ['Waktu t (s)', 'Akselerogram ag (g)', 'Goyangan Atap (mm)', 'Geser Dasar Dinamik (kN)'],
+                    result.timeHistory.map((pt) => [pt.t, pt.accelG, pt.roofDispMm, pt.baseShearKn])
+                  )
+                }
+                title="Download data Time-History ke CSV/Excel"
+                className="inline-flex items-center gap-1 bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-lg px-2 py-0.5 text-[11px] font-semibold cursor-pointer"
+              >
+                <Download className="w-3 h-3" aria-hidden="true" />
+                CSV
+              </button>
+            </div>
           </div>
           <div className="p-3.5 h-[225px] bg-white">
             <ResponsiveContainer width="100%" height="100%">
@@ -176,18 +212,35 @@ export const SeismicChartsPanel: React.FC<SeismicChartsPanelProps> = ({
               {activeMember.label} • DCR {activeMember.dcr.toFixed(2)}
             </span>
           </div>
-          <select
-            aria-label="Pilih elemen portal untuk grafik gaya dalam"
-            value={activeMember.elementId}
-            onChange={(e) => onSelectElement(Number(e.target.value))}
-            className="bg-slate-900/60 text-white border border-white/25 rounded-lg px-2.5 py-1 text-xs font-medium cursor-pointer"
-          >
-            {result.members.map((m) => (
-              <option key={m.elementId} value={m.elementId} className="text-slate-900 bg-white">
-                {m.label} (DCR {m.dcr.toFixed(2)})
-              </option>
-            ))}
-          </select>
+          <div className="flex items-center gap-2">
+            <select
+              aria-label="Pilih elemen portal untuk grafik gaya dalam"
+              value={activeMember.elementId}
+              onChange={(e) => onSelectElement(Number(e.target.value))}
+              className="bg-slate-900/60 text-white border border-white/25 rounded-lg px-2.5 py-1 text-xs font-medium cursor-pointer"
+            >
+              {result.members.map((m) => (
+                <option key={m.elementId} value={m.elementId} className="text-slate-900 bg-white">
+                  {m.label} (DCR {m.dcr.toFixed(2)})
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() =>
+                downloadCsv(
+                  `portalquake-gaya-${activeMember.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`,
+                  ['Posisi x (m)', 'Momen M (kN.m)', 'Geser V (kN)', 'Aksial N (kN)', 'Lendutan (mm)'],
+                  activeMember.points.map((pt) => [pt.x, pt.M, pt.V, pt.N, pt.defl])
+                )
+              }
+              title="Download gaya dalam elemen ke CSV/Excel"
+              className="inline-flex items-center gap-1 bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-lg px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              CSV
+            </button>
+          </div>
         </div>
 
         <div className="p-4 bg-white grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
