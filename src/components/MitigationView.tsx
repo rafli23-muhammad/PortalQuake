@@ -190,6 +190,7 @@ export const MitigationView: React.FC<MitigationViewProps> = ({
                   fontSize: '11px',
                   fontFamily: "'JetBrains Mono', monospace",
                 }}
+                itemStyle={{ color: '#E2E8F0' }}
               />
               <Legend wrapperStyle={{ fontSize: 11 }} />
               <Bar dataKey="driftMm" name="Drift Atap (mm)" radius={[6, 6, 0, 0]}>
